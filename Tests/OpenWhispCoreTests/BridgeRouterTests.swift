@@ -127,6 +127,31 @@ final class BridgeRouterTests: XCTestCase {
         XCTAssertEqual(err.code, BridgeWire.ErrorObject.invalidParams)
     }
 
+    // MARK: Vocabulary verbs (wire v1.4)
+
+    func testVocabularyListRoutes() {
+        let routed = BridgeRouter.route(
+            line: line(#"{"id":1,"method":"vocabulary.list"}"#), hasHandshaken: true)
+        XCTAssertEqual(routed, .intent(.vocabularyList(id: .number(1))))
+    }
+
+    func testVocabularyUpdateRoundTrips() throws {
+        let sent = BridgeWire.VocabularyUpdateParams(op: .replace, from: "clod", to: "Claude")
+        let request = BridgeWire.Request(id: .number(2), method: BridgeWire.Method.vocabularyUpdate.rawValue, params: sent)
+        let routed = BridgeRouter.route(line: try JSONEncoder().encode(request), hasHandshaken: true)
+        XCTAssertEqual(routed, .intent(.vocabularyUpdate(id: .number(2), params: sent)))
+    }
+
+    func testVocabularyUpdateRequiresAKnownOp() {
+        for params in [#"{}"#, #"{"op":"wipeAll","term":"x"}"#] {
+            let routed = BridgeRouter.route(
+                line: line(#"{"id":1,"method":"vocabulary.update","params":"# + params + "}"),
+                hasHandshaken: true)
+            guard case let .error(_, err) = routed else { return XCTFail("expected error, got \(routed)") }
+            XCTAssertEqual(err.code, BridgeWire.ErrorObject.invalidParams)
+        }
+    }
+
     // MARK: Sync verbs (MAK-51 WP0b, wire v1.2)
 
     func testSyncManifestNeedsNoParams() {

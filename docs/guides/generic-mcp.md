@@ -66,7 +66,7 @@ to prefer it. Add to your agent's rules/system file:
 
 ## 3. The tools
 
-Once connected, `tools/list` returns four tools:
+Once connected, `tools/list` returns nine tools:
 
 | Tool | Inputs | Returns |
 |---|---|---|
@@ -74,6 +74,11 @@ Once connected, `tools/list` returns four tools:
 | `openwhisp_refine` | `text` (required), `instruction` (required) | Text rewritten by the user's on-device LLM. |
 | `openwhisp_history` | `limit?` (default 20, max 200) | Recent dictations: text, timestamp, target app. |
 | `openwhisp_transcribe_file` | `path` (required, absolute), `language?` (BCP-47) | The transcript of a local audio/video file, decoded and transcribed on-device. |
+| `openwhisp_vocabulary_list` | none | The user's vocabulary terms, then `heard -> correct` substitutions. |
+| `openwhisp_vocabulary_add_term` | `term` (required) | What changed, e.g. `added term 'X'` or `'X' is already in the vocabulary`. |
+| `openwhisp_vocabulary_remove_term` | `term` (required) | What changed. |
+| `openwhisp_vocabulary_replace` | `from` (required), `to` (required) | What changed. An existing rule for the same `from` gets the new `to`. |
+| `openwhisp_vocabulary_unreplace` | `from` (required) | What changed. |
 
 ### Keeping long dictations alive (progress)
 

@@ -74,6 +74,25 @@ final class MCPServerToolTests: XCTestCase {
         XCTAssertEqual(r.content.first?.text, "(no dictation history)")
     }
 
+    func testVocabularyListFormatsTermsThenSubstitutions() {
+        let (server, session) = makeServer(resultJSON: { _ in
+            #"{"terms":["Kubernetes"],"substitutions":[{"from":"clod code","to":"Claude Code"}]}"#
+        })
+        let r = server.callTool(name: "openwhisp_vocabulary_list", arguments: args([:]))
+        XCTAssertFalse(r.isError)
+        XCTAssertEqual(r.content.first?.text, "Kubernetes\nclod code -> Claude Code")
+        XCTAssertEqual(session.calls, ["vocabulary.list"])
+    }
+
+    func testVocabularyReplaceRoutesAndSaysWhetherItChanged() {
+        let (server, session) = makeServer(resultJSON: { _ in #"{"changed":false}"# })
+        let r = server.callTool(name: "openwhisp_vocabulary_replace",
+                                arguments: args(["from": .string("clod"), "to": .string("Claude")]))
+        XCTAssertFalse(r.isError)
+        XCTAssertEqual(r.content.first?.text, "'clod' -> 'Claude' is already there")
+        XCTAssertEqual(session.calls, ["vocabulary.update"])
+    }
+
     func testUnknownToolIsError() {
         let (server, _) = makeServer()
         let r = server.callTool(name: "nope", arguments: args([:]))

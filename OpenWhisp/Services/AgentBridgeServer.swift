@@ -376,6 +376,20 @@ final class AgentBridgeServer {
             }
             return true
 
+        case .vocabularyList(let id):
+            let clientName = state.clientName
+            guard consentGranted(clientName, scope: BridgeWire.Method.vocabularyList.requiredScope!, fd: fd, id: id) else { return true }
+            let result = onMain { self.host?.bridgeVocabularyList() } ?? .failure(.domain(.internalError, message: "no host"))
+            reply(fd, id: id, result, clientName: clientName, scope: .vocabulary)
+            return true
+
+        case .vocabularyUpdate(let id, let params):
+            let clientName = state.clientName
+            guard consentGranted(clientName, scope: BridgeWire.Method.vocabularyUpdate.requiredScope!, fd: fd, id: id) else { return true }
+            let result = onMain { self.host?.bridgeVocabularyUpdate(params: params) } ?? .failure(.domain(.internalError, message: "no host"))
+            reply(fd, id: id, result, clientName: clientName, scope: .vocabulary)
+            return true
+
         case .syncManifest(let id):
             let clientName = state.clientName
             guard consentGranted(clientName, scope: BridgeWire.Method.syncManifest.requiredScope!, fd: fd, id: id) else { return true }
@@ -440,6 +454,19 @@ final class AgentBridgeServer {
     ) -> Result<String, BridgeWire.ErrorObject> {
         blockOnHost(noHost: .failure(.domain(.internalError, message: "no host"))) { host, done in
             host.bridgeRefine(clientName: clientName, text: text, instruction: instruction, completion: done)
+        }
+    }
+
+    private func reply<R: Codable & Sendable>(
+        _ fd: Int32, id: BridgeWire.RPCID?, _ result: Result<R, BridgeWire.ErrorObject>,
+        clientName: String, scope: AgentScope
+    ) {
+        switch result {
+        case .success(let value):
+            onMain { self.host?.bridgeDidCall(clientName: clientName, tool: scope.rawValue) }
+            send(fd, id: id, result: value)
+        case .failure(let err):
+            sendError(fd, id: id, error: err)
         }
     }
 

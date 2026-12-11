@@ -15,7 +15,7 @@ Enable it in **Settings → Agent Bridge**.
 
 ## What agents get
 
-Four tools, exposed over the [Model Context Protocol](https://modelcontextprotocol.io):
+Nine tools, exposed over the [Model Context Protocol](https://modelcontextprotocol.io):
 
 | Tool | What it does |
 |---|---|
@@ -23,6 +23,23 @@ Four tools, exposed over the [Model Context Protocol](https://modelcontextprotoc
 | `openwhisp_refine` | Rewrites text per a natural-language instruction using your configured on-device LLM (same model/prompt as the refine hotkey). |
 | `openwhisp_history` | Returns recent dictations (text, timestamp, target app), newest first. |
 | `openwhisp_transcribe_file` | Transcribes a local audio/video file you point at (`path`, optional `language`) with the user's configured file engine — wav, mp3, m4a, mp4, and more, decoded and transcribed entirely on-device. OpenWhisp only reads the file you name; this is not new filesystem access. |
+| `openwhisp_vocabulary_list` | Returns the user's vocabulary: bias terms, then `heard -> correct` substitutions. |
+| `openwhisp_vocabulary_add_term` / `openwhisp_vocabulary_remove_term` | Adds or removes a bias term (`term`). Case-insensitive; adding one that is already there changes nothing. |
+| `openwhisp_vocabulary_replace` / `openwhisp_vocabulary_unreplace` | Saves a `from` -> `to` substitution (an existing rule for the same `from` gets the new `to`), or deletes the rule for `from`. |
+
+### Vocabulary verbs (wire v1.4, capability `vocabulary`)
+
+The vocabulary tools sit on two verbs. Edits land in the running app's live
+vocabulary, so the editor shows them at once and the app's own save writes them;
+nothing writes `vocabulary.json` behind its back.
+
+| Verb | Shape |
+|---|---|
+| `vocabulary.list` | → `{ terms: [String], substitutions: [{ from, to }] }` |
+| `vocabulary.update` | `{ op: addTerm\|removeTerm\|replace\|unreplace, term?, from?, to? }` → `{ changed }`. `changed: false` means it was already that way. Empty values, values over 100 characters, and secret-shaped values (API keys, tokens) on add/replace come back as `invalidParams`. |
+
+Both need the `vocabulary` consent scope. Removed terms can come back from a
+paired phone on the next sync: the sync merge unions terms and has no tombstones.
 
 ### P2P sync verbs (wire v1.2, capability `sync`)
 
@@ -174,7 +191,16 @@ openwhisp dictate --stop                 # finish a running dictation now (from 
 openwhisp dictate --cancel               # discard a running dictation (returns no transcript)
 pbpaste | openwhisp refine -i "make it formal" | pbcopy
 openwhisp history --limit 5 --json
+openwhisp vocab list                     # terms, then `heard -> correct` lines (--json for the raw shape)
+openwhisp vocab add Kubernetes
+openwhisp vocab remove Kubernetes
+openwhisp vocab replace "clod code" "Claude Code"
+openwhisp vocab unreplace "clod code"
 ```
+
+`vocab` edits print what happened (`added term 'Kubernetes'`, `'Kubernetes' is
+already in the vocabulary`, ...) and exit `0` either way; a value the app refuses
+(empty, too long, secret-shaped) exits `64`.
 
 **Finishing a dictation.** `dictate` blocks until the utterance ends. It ends
 when (whichever comes first): you **stop talking** (silence auto-stop, on by
@@ -231,9 +257,10 @@ secure field · `64` usage · `65` version mismatch.
   adapter may connect (verified by the peer's audit token — no PID-reuse race).
   Enable *Allow unsigned / third-party clients* to write your own.
 - **Consent, per capability.** Consent is granted **separately for each
-  capability** — dictate, history, refine, and transcribe-file. Approving an
-  agent to ask you a question does **not** let it read your dictation history,
-  run your AI, or transcribe a file; the first call in each capability prompts on
+  capability** — dictate, history, refine, transcribe-file, and vocabulary.
+  Approving an agent to ask you a question does **not** let it read your
+  dictation history, run your AI, transcribe a file, or touch your vocabulary;
+  the first call in each capability prompts on
   its own (always / while running / once / deny). The transcribe-file prompt
   makes clear OpenWhisp only reads the file the agent names — it is **not** an
   expansion of the agent's own filesystem access (it can already read what it

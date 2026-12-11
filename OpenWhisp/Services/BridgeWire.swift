@@ -31,14 +31,19 @@ public enum BridgeWire {
     /// hands OpenWhisp a local audio file and gets the transcript back, all
     /// on-device. Still additive (gated by the `transcribeFile` capability), so a
     /// client that never learns it exists is untouched.
+    ///
+    /// v1.4: `vocabulary.list` / `vocabulary.update` let an agent read and edit
+    /// the user's vocabulary in the running app. Additive, gated by the
+    /// `vocabulary` capability + consent scope.
     public static let protocolVersion = 1
 
     /// Human-readable additive-milestone label for logs / docs / the settings
     /// pane. NOT sent on the wire and NEVER used for authorization or negotiation
     /// (that is ``protocolVersion`` + ``Capability``). Bumped on each additive
     /// milestone: v1.0 base verbs, v1.1 reserved `transcribe.file`, v1.2 the
-    /// `sync.*` verbs (MAK-51 WP0b), v1.3 `transcribe.file` LIVE (MAK-83).
-    public static let wireVersionLabel = "1.3"
+    /// `sync.*` verbs (MAK-51 WP0b), v1.3 `transcribe.file` LIVE (MAK-83), v1.4
+    /// the `vocabulary.*` verbs.
+    public static let wireVersionLabel = "1.4"
 
     /// The one JSON-RPC frame cap the transport enforces (1 MiB). A line longer
     /// than this closes the connection — a broken/hostile client can't force the
@@ -90,6 +95,11 @@ public enum BridgeWire {
         case syncPull = "sync.pull"
         /// Mirror shape, phone→Mac: offer a bundle + history delta to merge.
         case syncPush = "sync.push"
+        /// (wire v1.4) Read the user's vocabulary terms + substitutions.
+        case vocabularyList = "vocabulary.list"
+        /// (wire v1.4) One idempotent edit of the vocabulary, applied to the
+        /// running app's live copy (see ``VocabularyUpdateParams``).
+        case vocabularyUpdate = "vocabulary.update"
 
         /// The consent scope a call of this method MUST be granted before the
         /// server will run it, or nil for an unguarded method. This is the single
@@ -120,6 +130,8 @@ public enum BridgeWire {
             case .transcribeFile: return .transcribeFile
             case .syncManifest, .syncPull, .syncPush:
                 return .sync
+            case .vocabularyList, .vocabularyUpdate:
+                return .vocabulary
             }
         }
     }
@@ -143,6 +155,8 @@ public enum BridgeWire {
         /// `sync.manifest`/`sync.pull`/`sync.push` advertises this; a v1 client
         /// that never sees it is untouched.
         public static let sync = "sync"
+        /// `vocabulary.list` / `vocabulary.update` (wire v1.4).
+        public static let vocabulary = "vocabulary"
     }
 
     // MARK: - Error codes
@@ -662,6 +676,58 @@ extension BridgeWire {
             self.text = text
             self.durationSeconds = durationSeconds
         }
+    }
+
+    // MARK: - vocabulary.* (wire v1.4)
+
+    public struct VocabularySubstitutionDTO: Codable, Sendable, Equatable {
+        public var from: String
+        public var to: String
+        public init(from: String, to: String) {
+            self.from = from
+            self.to = to
+        }
+    }
+
+    public struct VocabularyListResult: Codable, Sendable, Equatable {
+        public var terms: [String]
+        public var substitutions: [VocabularySubstitutionDTO]
+        public init(terms: [String], substitutions: [VocabularySubstitutionDTO]) {
+            self.terms = terms
+            self.substitutions = substitutions
+        }
+    }
+
+    public enum VocabularyOp: String, Codable, Sendable, CaseIterable {
+        /// Add `term` (case-insensitive dedupe).
+        case addTerm
+        /// Remove `term` (case-insensitive).
+        case removeTerm
+        /// Map heard `from` to `to`; an existing rule for the same `from` is retargeted.
+        case replace
+        /// Remove every rule whose `from` matches (case-insensitive).
+        case unreplace
+    }
+
+    /// Params for `vocabulary.update`. `term` is used by addTerm/removeTerm,
+    /// `from` (+ `to` for replace) by replace/unreplace.
+    public struct VocabularyUpdateParams: Codable, Sendable, Equatable {
+        public var op: VocabularyOp
+        public var term: String?
+        public var from: String?
+        public var to: String?
+        public init(op: VocabularyOp, term: String? = nil, from: String? = nil, to: String? = nil) {
+            self.op = op
+            self.term = term
+            self.from = from
+            self.to = to
+        }
+    }
+
+    public struct VocabularyUpdateResult: Codable, Sendable, Equatable {
+        /// False when the edit was a no-op (already present / nothing to remove).
+        public var changed: Bool
+        public init(changed: Bool) { self.changed = changed }
     }
 
     // MARK: - history.list

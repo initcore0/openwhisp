@@ -146,6 +146,8 @@ final class AgentClientStoreTests: XCTestCase {
                 "a legacy record must have NO sync decision — first sync prompts")
             XCTAssertNil(r.policy(for: .transcribeFile),
                 "a legacy record must have NO transcribeFile decision (MAK-83) — first use prompts")
+            XCTAssertNil(r.policy(for: .vocabulary),
+                "a legacy record must have NO vocabulary decision — first use prompts")
             XCTAssertEqual(r.signingID, "TEAMID")
         }
     }

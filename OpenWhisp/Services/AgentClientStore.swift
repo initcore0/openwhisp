@@ -33,6 +33,11 @@ public enum AgentScope: String, Codable, Equatable, Sendable, CaseIterable {
     /// ``legacyV1Scopes``, so a migrated always-allow client has NO decision here
     /// and prompts on first use.
     case transcribeFile
+    /// Read and edit the user's dictation vocabulary (terms + heard→correct
+    /// substitutions). One scope for both: listing alone already exposes the
+    /// names and jargon the user cares about, so a separate read grant would
+    /// protect little. Not in ``legacyV1Scopes``, so first use prompts.
+    case vocabulary
 
     /// The scopes that existed when consent was a single `policy` value (v1).
     /// FROZEN: the legacy-record migration maps the old blanket policy onto
@@ -92,6 +97,7 @@ public enum AgentScope: String, Codable, Equatable, Sendable, CaseIterable {
         case .refine:  return "rewrite text with your on-device AI"
         case .sync:    return "sync your vocabulary, modes, and history"
         case .transcribeFile: return "transcribe an audio file on your Mac"
+        case .vocabulary: return "read and edit your vocabulary"
         }
     }
 
@@ -103,6 +109,7 @@ public enum AgentScope: String, Codable, Equatable, Sendable, CaseIterable {
         case .refine:  return "Refine"
         case .sync:    return "Sync"
         case .transcribeFile: return "Transcribe"
+        case .vocabulary: return "Vocabulary"
         }
     }
 
@@ -114,6 +121,7 @@ public enum AgentScope: String, Codable, Equatable, Sendable, CaseIterable {
         case .refine:  return "wand.and.stars"
         case .sync:    return "arrow.triangle.2.circlepath"
         case .transcribeFile: return "waveform.badge.magnifyingglass"
+        case .vocabulary: return "character.book.closed"
         }
     }
 
@@ -127,6 +135,7 @@ public enum AgentScope: String, Codable, Equatable, Sendable, CaseIterable {
         case .refine:  return "It can send text to your configured AI model to rewrite it."
         case .sync:    return "It can read and merge your vocabulary, profiles, modes, packs, and dictation history with this paired device over your local network."
         case .transcribeFile: return "It can point OpenWhisp at an audio file on your Mac and get the transcript back. OpenWhisp only reads the file the agent names — this does not give the agent any new access to your files (it can already read what it points at)."
+        case .vocabulary: return "It can read your custom vocabulary terms and substitutions, and add or remove them. Changes apply right away to your dictation."
         }
     }
 }

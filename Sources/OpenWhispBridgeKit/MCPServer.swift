@@ -349,6 +349,30 @@ public final class MCPServer {
                 let lines = r.entries.map { "\($0.date)\t\($0.appName ?? $0.appBundleID ?? "—")\t\($0.text)" }
                 return .text(lines.isEmpty ? "(no dictation history)" : lines.joined(separator: "\n"))
 
+            case "openwhisp_vocabulary_list":
+                let r = try bridge.call(method: BridgeWire.Method.vocabularyList.rawValue,
+                                        params: BridgeWire.NoParams(),
+                                        resultType: BridgeWire.VocabularyListResult.self)
+                let lines = VocabularyBridgeEdit.lines(r)
+                return .text(lines.isEmpty ? "(the vocabulary is empty)" : lines.joined(separator: "\n"))
+
+            case "openwhisp_vocabulary_add_term", "openwhisp_vocabulary_remove_term",
+                 "openwhisp_vocabulary_replace", "openwhisp_vocabulary_unreplace":
+                let op: BridgeWire.VocabularyOp = switch name {
+                case "openwhisp_vocabulary_add_term": .addTerm
+                case "openwhisp_vocabulary_remove_term": .removeTerm
+                case "openwhisp_vocabulary_replace": .replace
+                default: .unreplace
+                }
+                // Missing/empty fields are left to the app's validator so the
+                // agent gets the same message as the CLI.
+                let params = BridgeWire.VocabularyUpdateParams(
+                    op: op, term: arguments["term"]?.stringValue,
+                    from: arguments["from"]?.stringValue, to: arguments["to"]?.stringValue)
+                let r = try bridge.call(method: BridgeWire.Method.vocabularyUpdate.rawValue,
+                                        params: params, resultType: BridgeWire.VocabularyUpdateResult.self)
+                return .text(VocabularyBridgeEdit.summary(params, changed: r.changed))
+
             default:
                 return .text("unknown tool: \(name)", isError: true)
             }
@@ -416,7 +440,8 @@ public final class MCPServer {
     a question by voice instead of ending your turn with a plain-text question; \
     use openwhisp_refine to rewrite text with the user's local AI; use \
     openwhisp_history to recall what the user recently dictated; use openwhisp_transcribe_file to \
-    transcribe a local audio/video file on-device. Everything runs on \
+    transcribe a local audio/video file on-device; use the openwhisp_vocabulary_* tools to \
+    read or fix the user's dictation vocabulary. Everything runs on \
     the user's Mac — no audio or text leaves the device (unless the user has \
     explicitly enabled a cloud AI provider).
     """
@@ -533,7 +558,59 @@ public final class MCPServer {
                 "required": .array([.string("path")]),
             ]),
         ]),
+        .object([
+            "name": .string("openwhisp_vocabulary_list"),
+            "description": .string("""
+            Call this to see the user's dictation vocabulary: the terms OpenWhisp biases recognition \
+            toward (names, jargon) and the heard -> correct substitutions it applies after \
+            transcription. Returns one term per line, then `heard -> correct` lines.
+            """),
+            "inputSchema": .object(["type": .string("object"), "properties": .object([:])]),
+        ]),
+        vocabularyTool(
+            "openwhisp_vocabulary_add_term",
+            """
+            Call this to teach OpenWhisp a name or term it keeps mishearing (a project, a person, a \
+            library). It is added to the user's vocabulary right away; adding one that is already \
+            there does nothing.
+            """,
+            fields: [("term", "The term to add, e.g. \"Kubernetes\".")]),
+        vocabularyTool(
+            "openwhisp_vocabulary_remove_term",
+            "Call this to remove a term from the user's vocabulary (case-insensitive).",
+            fields: [("term", "The term to remove.")]),
+        vocabularyTool(
+            "openwhisp_vocabulary_replace",
+            """
+            Call this to fix a word OpenWhisp keeps getting wrong: every time it hears `from` it \
+            writes `to` instead (whole-phrase, case-insensitive). An existing rule for the same \
+            `from` is updated.
+            """,
+            fields: [("from", "What OpenWhisp hears, e.g. \"clod code\"."),
+                     ("to", "What it should write, e.g. \"Claude Code\".")]),
+        vocabularyTool(
+            "openwhisp_vocabulary_unreplace",
+            "Call this to delete the substitution for a heard phrase (case-insensitive).",
+            fields: [("from", "The heard phrase whose substitution to delete.")]),
     ])
+
+    private static func vocabularyTool(
+        _ name: String, _ description: String, fields: [(String, String)]
+    ) -> MCPWire.JSONValue {
+        var properties: [String: MCPWire.JSONValue] = [:]
+        for (field, text) in fields {
+            properties[field] = .object(["type": .string("string"), "description": .string(text)])
+        }
+        return .object([
+            "name": .string(name),
+            "description": .string(description),
+            "inputSchema": .object([
+                "type": .string("object"),
+                "properties": .object(properties),
+                "required": .array(fields.map { .string($0.0) }),
+            ]),
+        ])
+    }
 }
 
 func logStderr(_ message: String) {
