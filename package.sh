@@ -20,6 +20,11 @@ for arg in "$@"; do
     esac
 done
 
+# No auto-update in a local build: CFBundleVersion is only stamped by the release
+# workflow, so Sparkle sees build 1 and replaces the app with the latest release.
+# SPARKLE=1 ./package.sh links it anyway.
+export SPARKLE="${SPARKLE:-0}"
+
 # ALWAYS rebuild — never reuse whatever binary happens to be in build/. Reusing a
 # stale binary once packaged a WHISPERKIT=0 lint-build stub as a "real" app, which
 # ran but failed at runtime ("WhisperKit backend isn't available in this build").
