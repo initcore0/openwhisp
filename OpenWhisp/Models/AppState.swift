@@ -457,6 +457,7 @@ class AppState: ObservableObject {
         didSet { settingsStore.set(localLLMBaseURL, forKey: "localLLMBaseURL") }
     }
 
+    @Published var localLLMAPIKey: String { didSet { secretStore.save(localLLMAPIKey, key: "localLLMAPIKey") } }
     /// Model name to request from the local server.
     @Published var localLLMModel: String {
         didSet { settingsStore.set(localLLMModel, forKey: "localLLMModel") }
@@ -1458,8 +1459,7 @@ class AppState: ObservableObject {
             return LLMEndpoint(
                 baseURL: localLLMBaseURL.trimmingCharacters(in: .whitespacesAndNewlines)
                     .replacingOccurrences(of: "/$", with: "", options: .regularExpression),
-                apiKey: "",
-                requiresKey: false
+                apiKey: localLLMAPIKey, requiresKey: false
             )
         }
         var ep = LLMEndpoint.openAI
@@ -1505,7 +1505,7 @@ class AppState: ObservableObject {
                 : resolved.endpoint
             return LLMEndpoint(
                 baseURL: url.replacingOccurrences(of: "/$", with: "", options: .regularExpression),
-                apiKey: "", requiresKey: false
+                apiKey: localLLMAPIKey, requiresKey: false
             )
         default:
             var ep = LLMEndpoint.openAI
@@ -1846,6 +1846,7 @@ class AppState: ObservableObject {
         } else {
             openAIAPIKey = ""
         }
+        localLLMAPIKey = secretStore.read(key: "localLLMAPIKey") ?? ""
         openAIModel = settingsStore.string(forKey: "openAIModel") ?? "gpt-4o-mini"
         // Built-in by default: first enable of AI cleanup works offline with
         // zero setup, matching the product's privacy story. (Existing installs

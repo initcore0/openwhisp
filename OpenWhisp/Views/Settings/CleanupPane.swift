@@ -32,6 +32,9 @@ struct CleanupPane: View {
     @State private var openAIKeyDraft: String = ""
     @State private var openAIKeyDraftSeeded = false
     @FocusState private var openAIKeyFocused: Bool
+    @State private var localKeyDraft: String = ""
+    @State private var localKeyDraftSeeded = false
+    @State private var localKeyCommitTask: Task<Void, Never>?
 
     // When the last Test result arrived, for the persistent result line.
     @State private var testResultTime: Date?
@@ -48,6 +51,8 @@ struct CleanupPane: View {
         .onAppear {
             openAIKeyDraft = appState.openAIAPIKey
             openAIKeyDraftSeeded = true
+            localKeyDraft = appState.localLLMAPIKey
+            localKeyDraftSeeded = true
         }
         .onChange(of: appState.translationStatus) {
             testResultTime = Date()
@@ -381,6 +386,7 @@ struct CleanupPane: View {
                     // Clicking a button needn't unfocus the key field; commit
                     // the draft so the test uses what's typed.
                     commitOpenAIKey()
+                    commitLocalKey()
                     appState.testLLMProvider()
                 }
                 Spacer()
@@ -540,6 +546,25 @@ struct CleanupPane: View {
             .textFieldStyle(.roundedBorder)
         TextField("Model", text: $appState.localLLMModel, prompt: Text("Leave blank for server default"))
             .textFieldStyle(.roundedBorder)
+        VStack(alignment: .leading, spacing: 4) {
+            SecureField("API key (optional)", text: $localKeyDraft)
+                .textFieldStyle(.roundedBorder)
+                .onChange(of: localKeyDraft) {
+                    // Saves on its own once typing pauses, without a Keychain write per keystroke.
+                    localKeyCommitTask?.cancel()
+                    localKeyCommitTask = Task {
+                        try? await Task.sleep(for: .milliseconds(500))
+                        if !Task.isCancelled { commitLocalKey() }
+                    }
+                }
+                .onDisappear { commitLocalKey() }
+            SettingsFootnote("Only for a server that asks for a key. Stored in your Keychain.")
+        }
+    }
+
+    private func commitLocalKey() {
+        guard localKeyDraftSeeded, localKeyDraft != appState.localLLMAPIKey else { return }
+        appState.localLLMAPIKey = localKeyDraft
     }
 
     @ViewBuilder private var bundledLLMFields: some View {
