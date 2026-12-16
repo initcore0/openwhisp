@@ -56,7 +56,7 @@ public enum BridgeTimeouts {
             return consentWindowSeconds + refineWorkSeconds + slackSeconds
         case .transcribeFile:
             return consentWindowSeconds + transcribeFileWorkSeconds + slackSeconds
-        case .historyList, .syncManifest, .syncPull, .syncPush:
+        case .historyList, .syncManifest, .syncPull, .syncPush, .vocabularyList, .vocabularyUpdate:
             return consentWindowSeconds + slackSeconds
         }
     }

@@ -24,6 +24,8 @@ final class AgentConsentEnforcementTests: XCTestCase {
         XCTAssertEqual(BridgeWire.Method.syncManifest.requiredScope, .sync)
         XCTAssertEqual(BridgeWire.Method.syncPull.requiredScope, .sync)
         XCTAssertEqual(BridgeWire.Method.syncPush.requiredScope, .sync)
+        XCTAssertEqual(BridgeWire.Method.vocabularyList.requiredScope, .vocabulary)
+        XCTAssertEqual(BridgeWire.Method.vocabularyUpdate.requiredScope, .vocabulary)
     }
 
     func testUnguardedVerbsRequireNoScope() {
@@ -41,7 +43,8 @@ final class AgentConsentEnforcementTests: XCTestCase {
         let guarded = BridgeWire.Method.allCases.filter { $0.requiredScope != nil }
         XCTAssertEqual(Set(guarded.map(\.rawValue)),
                        ["dictate", "history.list", "refine", "transcribe.file",
-                        "sync.manifest", "sync.pull", "sync.push"])
+                        "sync.manifest", "sync.pull", "sync.push",
+                        "vocabulary.list", "vocabulary.update"])
     }
 
     // MARK: (b) A verb is refused unless ITS scope is granted (the refusal path)
@@ -80,7 +83,7 @@ final class AgentConsentEnforcementTests: XCTestCase {
     func testGrantDoesNotLeakAcrossScopes() {
         // Grant each scope in isolation; assert ONLY that verb's scope allows and
         // every other guarded verb still prompts.
-        let guardedScopes: [AgentScope] = [.dictate, .history, .refine, .transcribeFile, .sync]
+        let guardedScopes: [AgentScope] = [.dictate, .history, .refine, .transcribeFile, .sync, .vocabulary]
         for granted in guardedScopes {
             let record = AgentClientRecord(
                 clientName: "c", scopePolicies: [granted: .always], firstSeen: now)

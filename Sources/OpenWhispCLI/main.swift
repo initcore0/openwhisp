@@ -256,6 +256,55 @@ func runRefine(_ args: Args) -> Never {
     } catch { failClient(error) }
 }
 
+/// `openwhisp vocab list|add|remove|replace|unreplace`: read or edit the running
+/// app's vocabulary. Edits go through the app (never vocabulary.json directly) so
+/// its live copy and its own save stay the source of truth.
+func runVocab(_ args: Args) -> Never {
+    let positionals = args.positionals
+    let sub = positionals.first ?? "list"
+    let operands = Array(positionals.dropFirst())
+    func operand(_ i: Int, _ usage: String) -> String {
+        guard i < operands.count else { fail("usage: openwhisp vocab \(usage)", .usage) }
+        return operands[i]
+    }
+
+    let params: BridgeWire.VocabularyUpdateParams
+    switch sub {
+    case "list":
+        let client = connectedClient()
+        do {
+            let result = try client.call(method: BridgeWire.Method.vocabularyList.rawValue,
+                                         params: BridgeWire.NoParams(),
+                                         resultType: BridgeWire.VocabularyListResult.self)
+            if args.has("--json") { emitJSON(result) } else { VocabularyBridgeEdit.lines(result).forEach(emit) }
+            exit(ExitCode.success.rawValue)
+        } catch { failClient(error) }
+    case "add":
+        params = .init(op: .addTerm, term: operand(0, "add <term>"))
+    case "remove":
+        params = .init(op: .removeTerm, term: operand(0, "remove <term>"))
+    case "replace":
+        params = .init(op: .replace, from: operand(0, "replace <heard> <correct>"),
+                       to: operand(1, "replace <heard> <correct>"))
+    case "unreplace":
+        params = .init(op: .unreplace, from: operand(0, "unreplace <heard>"))
+    default:
+        fail("unknown vocab command '\(sub)' — try: list | add | remove | replace | unreplace", .usage)
+    }
+
+    let client = connectedClient()
+    do {
+        let result = try client.call(method: BridgeWire.Method.vocabularyUpdate.rawValue,
+                                     params: params, resultType: BridgeWire.VocabularyUpdateResult.self)
+        if args.has("--json") { emitJSON(result) } else { emit(VocabularyBridgeEdit.summary(params, changed: result.changed)) }
+        exit(ExitCode.success.rawValue)
+    } catch BridgeClient.ClientError.domain(.malformedRequest, let message, _) {
+        // The app rejected the term itself (empty, too long, secret-shaped):
+        // that's a bad argument, not an app failure.
+        fail(message, .usage)
+    } catch { failClient(error) }
+}
+
 func runMCP() -> Never {
     MCPServer().run()
     exit(ExitCode.success.rawValue)
@@ -535,6 +584,10 @@ func printUsage() {
       openwhisp refine --instruction T [TEXT | stdin] [--json]
                                                         Rewrite text with the on-device AI
       openwhisp history [--limit N] [--json]            Recent dictation history, newest first
+      openwhisp vocab list [--json]                     Vocabulary terms, then `heard -> correct` substitutions
+      openwhisp vocab add|remove <term>                 Add or remove a vocabulary term
+      openwhisp vocab replace <heard> <correct>         Always write <correct> when <heard> is transcribed
+      openwhisp vocab unreplace <heard>                 Delete the substitution for <heard>
       openwhisp mcp                                     Run the MCP stdio server (for agents)
       openwhisp setup <claude-code|cursor|hermes|openclaw|agents-md> [--print]
                                                         Register OpenWhisp with an agent (writes config;
@@ -561,6 +614,8 @@ case "refine":
     runRefine(rest)
 case "history":
     runHistory(rest)
+case "vocab":
+    runVocab(rest)
 case "mcp":
     runMCP()
 case "setup":

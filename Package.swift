@@ -157,6 +157,7 @@ let package = Package(
                 "SubtitleFormatter.swift",
                 "WatchFolderPolicy.swift",
                 "TranscribeFileRequest.swift",
+                "VocabularyBridgeEdit.swift",
                 "Rules.swift",
                 "RuleStore.swift",
                 "TipsCatalog.swift",

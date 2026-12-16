@@ -66,6 +66,14 @@ protocol AgentBridgeHost: AnyObject {
         completion: @escaping (Result<BridgeWire.TranscribeFileResult, BridgeWire.ErrorObject>) -> Void
     )
 
+    /// The user's vocabulary as the agent sees it (terms + heard→correct pairs).
+    func bridgeVocabularyList() -> Result<BridgeWire.VocabularyListResult, BridgeWire.ErrorObject>
+    /// Apply one agent edit to the LIVE vocabulary (via `VocabularyBridgeEdit`),
+    /// so the app's own debounced save writes it instead of racing a file write.
+    func bridgeVocabularyUpdate(
+        params: BridgeWire.VocabularyUpdateParams
+    ) -> Result<BridgeWire.VocabularyUpdateResult, BridgeWire.ErrorObject>
+
     // MARK: P2P sync (MAK-51 WP0b seam; real impls WP6-mac).
     //
     // Default implementations below keep a host that doesn't sync compiling:
@@ -95,6 +103,17 @@ extension AgentBridgeHost {
     ) {
         completion(.failure(.domain(
             .internalError, message: "file transcription isn't available on this host")))
+    }
+
+    // A host without a live vocabulary (the sync loopback harness, a test double)
+    // refuses; only AppState implements these and advertises `vocabulary`.
+    func bridgeVocabularyList() -> Result<BridgeWire.VocabularyListResult, BridgeWire.ErrorObject> {
+        .failure(.domain(.internalError, message: "vocabulary isn't available on this host"))
+    }
+    func bridgeVocabularyUpdate(
+        params: BridgeWire.VocabularyUpdateParams
+    ) -> Result<BridgeWire.VocabularyUpdateResult, BridgeWire.ErrorObject> {
+        .failure(.domain(.internalError, message: "vocabulary isn't available on this host"))
     }
 
     func bridgeSyncManifest() -> BridgeWire.SyncManifestResult {

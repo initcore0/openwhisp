@@ -24,6 +24,8 @@ public enum BridgeRouter {
         case syncManifest(id: BridgeWire.RPCID?)
         case syncPull(id: BridgeWire.RPCID?, params: BridgeWire.SyncPullParams)
         case syncPush(id: BridgeWire.RPCID?, params: BridgeWire.SyncBundleResult)
+        case vocabularyList(id: BridgeWire.RPCID?)
+        case vocabularyUpdate(id: BridgeWire.RPCID?, params: BridgeWire.VocabularyUpdateParams)
     }
 
     /// The outcome of routing one line.
@@ -133,6 +135,17 @@ public enum BridgeRouter {
                 return invalidParams(id, "sync.push requires a bundle (and optional historyEntries)")
             }
             return .intent(.syncPush(id: id, params: params))
+
+        case .vocabularyList:
+            return .intent(.vocabularyList(id: id))
+
+        case .vocabularyUpdate:
+            // Field-level checks (empty, length, secret-shaped) are the host's
+            // job via VocabularyBridgeEdit, so the agent gets a specific message.
+            guard let params = decodeParams(BridgeWire.VocabularyUpdateParams.self, from: line) else {
+                return invalidParams(id, "vocabulary.update requires 'op' (addTerm | removeTerm | replace | unreplace)")
+            }
+            return .intent(.vocabularyUpdate(id: id, params: params))
         }
     }
 

@@ -174,7 +174,8 @@ final class BridgeClientTimeoutTests: XCTestCase {
     }
 
     func testConsentGatedVerbsCoverTheConsentWindow() {
-        for m in [BridgeWire.Method.historyList, .refine, .transcribeFile, .syncManifest, .syncPull, .syncPush] {
+        for m in [BridgeWire.Method.historyList, .refine, .transcribeFile, .syncManifest, .syncPull, .syncPush,
+                  .vocabularyList, .vocabularyUpdate] {
             XCTAssertGreaterThan(BridgeTimeouts.responseDeadline(method: m.rawValue, dictateTimeoutSeconds: nil),
                                  BridgeTimeouts.consentWindowSeconds, m.rawValue)
         }

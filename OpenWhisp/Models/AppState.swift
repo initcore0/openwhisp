@@ -6414,8 +6414,10 @@ extension AppState: AgentBridgeHost {
     /// unimplemented tools.
     func bridgeCapabilities() -> [String] {
         [BridgeWire.Capability.dictate, BridgeWire.Capability.refine,
-         BridgeWire.Capability.history, BridgeWire.Capability.sync, BridgeWire.Capability.transcribeFile]
+         BridgeWire.Capability.history, BridgeWire.Capability.sync, BridgeWire.Capability.transcribeFile, BridgeWire.Capability.vocabulary]
     }
+    func bridgeVocabularyList() -> Result<BridgeWire.VocabularyListResult, BridgeWire.ErrorObject> { .success(VocabularyBridgeEdit.listResult(vocabulary)) }
+    func bridgeVocabularyUpdate(params: BridgeWire.VocabularyUpdateParams) -> Result<BridgeWire.VocabularyUpdateResult, BridgeWire.ErrorObject> { VocabularyBridgeEdit.update(params, current: vocabulary) { vocabulary = $0 } }
 
     // MARK: Refine (M8)
 
