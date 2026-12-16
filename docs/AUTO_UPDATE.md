@@ -88,6 +88,10 @@ secrets) are absent:
 - **No `SPARKLE_ED_PRIVATE_KEY` secret** → the release workflow skips appcast
   generation with a log line and publishes the DMG alone. The app still builds
   and runs; those users just don't get auto-update.
+- **`./package.sh` build** → `SPARKLE=0` by default. A local build keeps the
+  placeholder `CFBundleVersion` from `Info.plist`, so any published release looks
+  newer and would replace it. `SPARKLE=1 ./package.sh` links the updater anyway;
+  release DMGs come from `build-dmg.sh` and always have it.
 - **`SPARKLE=0` build** → the framework isn't fetched or bundled and the Software
   Update section is hidden (the `UpdaterManager` is a no-op stand-in).
 - **Ad-hoc / self-signed DMG** → unchanged; the framework is resealed by the

@@ -64,4 +64,5 @@ jobs:
       - name: Show Swift version
         run: swift --version
       - name: Build + package full-fat app (all backends on)
-        run: ./package.sh
+        # package.sh leaves Sparkle out by default; the release DMG has it.
+        run: SPARKLE=1 ./package.sh
